@@ -2,9 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
+using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.WebJobs;
 using Microsoft.Azure.WebJobs.Extensions.Http;
 using Microsoft.Extensions.Logging;
@@ -17,22 +17,22 @@ namespace RealtimeSignIn
         private const string HubName = "signinsamplehub";
 
         [FunctionName("signin")]
-        public static async Task<IActionResult> Run([HttpTrigger(AuthorizationLevel.Anonymous, "get", "post")] HttpRequest req, ILogger log)
+        public static async Task<HttpResponseMessage> Run([HttpTrigger(AuthorizationLevel.Anonymous, "get", "post")]HttpRequestMessage req, ILogger log)
         {
             var table = new SignInTable(Environment.GetEnvironmentVariable("TableConnectionString"));
             var signalR = new AzureSignalR(Environment.GetEnvironmentVariable("AzureSignalRConnectionString"));
 
-            var ua = Parser.GetDefault().Parse(req.Headers["User-Agent"].ToString());
+            var ua = Parser.GetDefault().Parse(req.Headers.UserAgent.ToString());
             // add sign-in record
-            await table.AddAsync(ua.OS.Family, ua.UA.Family);
+            table.Add(ua.OS.Family, ua.UA.Family);
 
             // calculate statistics
-            var stats = await table.GetStatsAsync();
+            var stats = table.GetStats();
 
             // broadcast through SignalR
             await signalR.SendAsync("signinsamplehub", "updateSignInStats", stats.TotalNumber, stats.ByOS, stats.ByBrowser);
 
-            return new OkObjectResult(new
+            return req.CreateResponse(HttpStatusCode.OK, new
             {
                 authInfo = new
                 {
@@ -40,7 +40,7 @@ namespace RealtimeSignIn
                     accessToken = signalR.GenerateAccessToken(HubName)
                 },
                 stats = stats
-            });
+            }, "application/json");
         }
     }
 }

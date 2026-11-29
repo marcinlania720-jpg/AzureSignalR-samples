@@ -12,6 +12,6 @@
     }
   ],
   "disabled": false,
-  "scriptFile": "../bin/RealtimeSignIn.dll",
+  "scriptFile": "../RealtimeSignIn.dll",
   "entryPoint": "RealtimeSignIn.SignInFunction.Run"
 }

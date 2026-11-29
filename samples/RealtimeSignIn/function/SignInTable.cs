@@ -6,7 +6,6 @@ using Microsoft.WindowsAzure.Storage.Table;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace RealtimeSignIn
 {
@@ -58,31 +57,25 @@ namespace RealtimeSignIn
             table = client.GetTableReference("SignInInfo");
         }
 
-        public async Task AddAsync(string os, string browser)
+        public void Add(string os, string browser)
         {
             var newInfo = new SignInInfo(os, browser);
             var insert = TableOperation.Insert(newInfo);
-            await table.ExecuteAsync(insert);
+            table.Execute(insert);
         }
 
-        public async Task<SignInStats> GetStatsAsync()
+        public SignInStats GetStats()
         {
             var query = new TableQuery<SignInInfo>();
             var stats = new SignInStats();
-            TableContinuationToken continuationToken = null;
-            do
+            foreach (var info in table.ExecuteQuery(query))
             {
-                var segment = await table.ExecuteQuerySegmentedAsync(query, continuationToken);
-                foreach (var info in segment.Results)
-                {
-                    stats.TotalNumber++;
-                    if (!stats.ByBrowser.ContainsKey(info.Browser)) stats.ByBrowser[info.Browser] = 0;
-                    if (!stats.ByOS.ContainsKey(info.OS)) stats.ByOS[info.OS] = 0;
-                    stats.ByBrowser[info.Browser]++;
-                    stats.ByOS[info.OS]++;
-                }
-                continuationToken = segment.ContinuationToken;
-            } while (continuationToken != null);
+                stats.TotalNumber++;
+                if (!stats.ByBrowser.ContainsKey(info.Browser)) stats.ByBrowser[info.Browser] = 0;
+                if (!stats.ByOS.ContainsKey(info.OS)) stats.ByOS[info.OS] = 0;
+                stats.ByBrowser[info.Browser]++;
+                stats.ByOS[info.OS]++;
+            }
             return stats;
         }
     }
